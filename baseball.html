@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wii Baseball Timing Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #87CEEB 0%, #98FB98 50%, #F0E68C 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #333;
+            overflow: hidden;
+        }
+
+        .game-container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            max-width: 600px;
+            width: 90%;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        .score, .streak {
+            background: rgba(52, 152, 219, 0.1);
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 2px solid #3498db;
+        }
+
+        .game-area {
+            position: relative;
+            height: 400px;
+            background: linear-gradient(to bottom, #87CEEB 0%, #98FB98 100%);
+            border-radius: 15px;
+            margin: 20px 0;
+            overflow: hidden;
+            border: 3px solid #34495e;
+            cursor: crosshair;
+        }
+
+        .ball {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #ff6b6b, #c0392b);
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            transition: all 0.1s linear;
+            z-index: 10;
+        }
+
+        .bat {
+            position: absolute;
+            width: 4px;
+            height: 60px;
+            background: linear-gradient(to bottom, #8B4513, #654321);
+            border-radius: 2px;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+        }
+
+        .sweet-spot {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 3px dashed #f39c12;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1;
+        }
+
+        .sweet-spot.active {
+            opacity: 0.7;
+            animation: pulse 1s infinite;
+        }
+
+        .controls {
+            margin: 20px 0;
+            font-size: 1.1em;
+            color: #2c3e50;
+        }
+
+        .game-button {
+            background: linear-gradient(45deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.2em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .game-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+        }
+
+        .game-button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .feedback {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2em;
+            font-weight: bold;
+            color: #2c3e50;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            transition: all 0.5s ease;
+            z-index: 20;
+        }
+
+        .feedback.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.2);
+        }
+
+        .feedback.hit {
+            color: #27ae60;
+        }
+
+        .feedback.miss {
+            color: #e74c3c;
+        }
+
+        .feedback.perfect {
+            color: #f39c12;
+            animation: perfectHit 0.6s ease;
+        }
+
+        .power-meter {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            width: 20px;
+            height: 100px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .power-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: linear-gradient(to top, #e74c3c, #f39c12, #27ae60);
+            transition: height 0.1s ease;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        @keyframes perfectHit {
+            0% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.5); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: #7f8c8d;
+            line-height: 1.4;
+        }
+
+        .game-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .stat {
+            background: rgba(52, 152, 219, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #3498db;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>⚾ Wii Baseball Timing Game</h1>
+        
+        <div class="score-board">
+            <div class="score">Score: <span id="score">0</span></div>
+            <div class="streak">Streak: <span id="streak">0</span></div>
+        </div>
+
+        <div class="game-area" id="gameArea">
+            <div class="sweet-spot" id="sweetSpot"></div>
+            <div class="bat" id="bat"></div>
+            <div class="ball" id="ball"></div>
+            <div class="feedback" id="feedback"></div>
+            <div class="power-meter">
+                <div class="power-fill" id="powerFill"></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="game-button" id="startBtn">Start Game</button>
+            <button class="game-button" id="resetBtn">Reset</button>
+        </div>
+
+        <div class="game-stats">
+            <div class="stat">
+                <div class="stat-value" id="hits">0</div>
+                <div>Hits</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="misses">0</div>
+                <div>Misses</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="accuracy">0%</div>
+                <div>Accuracy</div>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <p><strong>How to Play:</strong></p>
+            <p>Wait for the ball to approach the sweet spot (yellow circle), then click to swing!</p>
+            <p>Perfect timing = Perfect hit! ⭐</p>
+        </div>
+    </div>
+
+    <script>
+        class BaseballGame {
+            constructor() {
+                this.gameArea = document.getElementById('gameArea');
+                this.ball = document.getElementById('ball');
+                this.sweetSpot = document.getElementById('sweetSpot');
+                this.feedback = document.getElementById('feedback');
+                this.powerFill = document.getElementById('powerFill');
+                this.bat = document.getElementById('bat');
+                
+                this.startBtn = document.getElementById('startBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                
+                this.scoreElement = document.getElementById('score');
+                this.streakElement = document.getElementById('streak');
+                this.hitsElement = document.getElementById('hits');
+                this.missesElement = document.getElementById('misses');
+                this.accuracyElement = document.getElementById('accuracy');
+                
+                this.gameState = 'waiting'; // waiting, pitching, swinging, result
+                this.score = 0;
+                this.streak = 0;
+                this.hits = 0;
+                this.misses = 0;
+                this.ballSpeed = 0;
+                this.ballPosition = { x: 0, y: 0 };
+                this.sweetSpotPosition = { x: 0, y: 0 };
+                this.powerLevel = 0;
+                this.animationId = null;
+                
+                this.init();
+            }
+            
+            init() {
+                this.startBtn.addEventListener('click', () => this.startGame());
+                this.resetBtn.addEventListener('click', () => this.resetGame());
+                this.gameArea.addEventListener('click', () => this.swing());
+                
+                this.updateDisplay();
+            }
+            
+            startGame() {
+                if (this.gameState !== 'waiting') return;
+                
+                this.gameState = 'pitching';
+                this.startBtn.disabled = true;
+                this.startBtn.textContent = 'Pitching...';
+                
+                // Show sweet spot
+                this.sweetSpot.classList.add('active');
+                
+                // Start ball animation
+                this.animateBall();
+            }
+            
+            animateBall() {
+                const gameAreaRect = this.gameArea.getBoundingClientRect();
+                const ballSize = 20;
+                
+                // Random starting position (top of screen)
+                this.ballPosition.x = Math.random() * (gameAreaRect.width - ballSize);
+                this.ballPosition.y = 0;
+                
+                // Random sweet spot position (middle area)
+                this.sweetSpotPosition.x = 50 + Math.random() * (gameAreaRect.width - 100);
+                this.sweetSpotPosition.y = 150 + Math.random() * 100;
+                
+                // Position sweet spot
+                this.sweetSpot.style.left = (this.sweetSpotPosition.x - 20) + 'px';
+                this.sweetSpot.style.top = (this.sweetSpotPosition.y - 20) + 'px';
+                
+                // Ball speed
+                this.ballSpeed = 2 + Math.random() * 3;
+                
+                this.animateBallMovement();
+            }
+            
+            animateBallMovement() {
+                const gameAreaRect = this.gameArea.getBoundingClientRect();
+                const ballSize = 20;
+                
+                const animate = () => {
+                    if (this.gameState !== 'pitching') return;
+                    
+                    this.ballPosition.y += this.ballSpeed;
+                    
+                    // Update ball position
+                    this.ball.style.left = this.ballPosition.x + 'px';
+                    this.ball.style.top = this.ballPosition.y + 'px';
+                    
+                    // Check if ball reached bottom
+                    if (this.ballPosition.y > gameAreaRect.height - ballSize) {
+                        this.miss();
+                        return;
+                    }
+                    
+                    this.animationId = requestAnimationFrame(animate);
+                };
+                
+                animate();
+            }
+            
+            swing() {
+                if (this.gameState !== 'pitching') return;
+                
+                this.gameState = 'swinging';
+                this.startBtn.disabled = false;
+                this.startBtn.textContent = 'Start Game';
+                this.sweetSpot.classList.remove('active');
+                
+                // Calculate hit accuracy
+                const ballCenter = {
+                    x: this.ballPosition.x + 10,
+                    y: this.ballPosition.y + 10
+                };
+                
+                const sweetCenter = {
+                    x: this.sweetSpotPosition.x,
+                    y: this.sweetSpotPosition.y
+                };
+                
+                const distance = Math.sqrt(
+                    Math.pow(ballCenter.x - sweetCenter.x, 2) + 
+                    Math.pow(ballCenter.y - sweetCenter.y, 2)
+                );
+                
+                // Determine hit quality
+                if (distance < 15) {
+                    this.perfectHit();
+                } else if (distance < 30) {
+                    this.goodHit();
+                } else if (distance < 50) {
+                    this.okayHit();
+                } else {
+                    this.miss();
+                }
+                
+                // Animate bat swing
+                this.animateBatSwing();
+            }
+            
+            perfectHit() {
+                this.score += 100;
+                this.streak += 1;
+                this.hits += 1;
+                this.showFeedback('PERFECT!', 'perfect');
+                this.animateBallHit();
+            }
+            
+            goodHit() {
+                this.score += 50;
+                this.streak += 1;
+                this.hits += 1;
+                this.showFeedback('GOOD HIT!', 'hit');
+                this.animateBallHit();
+            }
+            
+            okayHit() {
+                this.score += 25;
+                this.streak += 1;
+                this.hits += 1;
+                this.showFeedback('HIT!', 'hit');
+                this.animateBallHit();
+            }
+            
+            miss() {
+                this.streak = 0;
+                this.misses += 1;
+                this.showFeedback('MISS!', 'miss');
+                this.gameState = 'result';
+                setTimeout(() => this.nextPitch(), 2000);
+            }
+            
+            showFeedback(text, type) {
+                this.feedback.textContent = text;
+                this.feedback.className = `feedback show ${type}`;
+                
+                setTimeout(() => {
+                    this.feedback.className = 'feedback';
+                }, 1500);
+            }
+            
+            animateBallHit() {
+                // Ball flies away
+                const gameAreaRect = this.gameArea.getBoundingClientRect();
+                const targetX = gameAreaRect.width + 50;
+                const targetY = this.ballPosition.y - 100;
+                
+                const startX = this.ballPosition.x;
+                const startY = this.ballPosition.y;
+                const startTime = Date.now();
+                const duration = 1000;
+                
+                const animateHit = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    
+                    this.ballPosition.x = startX + (targetX - startX) * progress;
+                    this.ballPosition.y = startY + (targetY - startY) * progress;
+                    
+                    this.ball.style.left = this.ballPosition.x + 'px';
+                    this.ball.style.top = this.ballPosition.y + 'px';
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(animateHit);
+                    } else {
+                        this.gameState = 'result';
+                        setTimeout(() => this.nextPitch(), 1000);
+                    }
+                };
+                
+                animateHit();
+            }
+            
+            animateBatSwing() {
+                this.bat.style.transform = 'translateX(-50%) rotate(-45deg)';
+                setTimeout(() => {
+                    this.bat.style.transform = 'translateX(-50%) rotate(0deg)';
+                }, 200);
+            }
+            
+            nextPitch() {
+                if (this.gameState === 'result') {
+                    this.gameState = 'waiting';
+                    this.startBtn.disabled = false;
+                    this.startBtn.textContent = 'Start Game';
+                }
+            }
+            
+            resetGame() {
+                this.gameState = 'waiting';
+                this.score = 0;
+                this.streak = 0;
+                this.hits = 0;
+                this.misses = 0;
+                
+                this.ball.style.left = '0px';
+                this.ball.style.top = '0px';
+                this.sweetSpot.classList.remove('active');
+                this.feedback.className = 'feedback';
+                
+                this.startBtn.disabled = false;
+                this.startBtn.textContent = 'Start Game';
+                
+                this.updateDisplay();
+            }
+            
+            updateDisplay() {
+                this.scoreElement.textContent = this.score;
+                this.streakElement.textContent = this.streak;
+                this.hitsElement.textContent = this.hits;
+                this.missesElement.textContent = this.misses;
+                
+                const total = this.hits + this.misses;
+                const accuracy = total > 0 ? Math.round((this.hits / total) * 100) : 0;
+                this.accuracyElement.textContent = accuracy + '%';
+            }
+        }
+        
+        // Initialize game when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new BaseballGame();
+        });
+    </script>
+</body>
+</html>
+
+
